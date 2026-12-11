@@ -61,7 +61,7 @@ export default async function AdminAgentsPage({
     <div className="space-y-4">
       <h1 className="text-xl font-semibold tracking-heading-tight text-fg">Agents</h1>
       <p className="text-sm text-fg-3">
-        Change an agent&apos;s role, move them between uplines, reactivate a deactivated agent, or
+        Change an agent&apos;s role, move them between uplines, deactivate or reactivate them, or
         hard-delete on request. Hard-delete is irreversible. Select an agent to see their full
         record and change their email.
       </p>

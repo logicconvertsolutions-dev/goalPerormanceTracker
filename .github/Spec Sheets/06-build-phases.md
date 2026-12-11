@@ -1031,6 +1031,133 @@ everyone after roughly "M") and grew with every call. Migration
 
 ---
 
+## P43 — Client Snapshot tool (budget & balance, browser-only)
+
+The agent's client intake template (household, income, savings, insurance,
+tax refund, debts, expenses, goals) as a fourth rail Tool, with the
+template's totals computed live and the analysis an FNA meeting needs. No
+database change, no new dependency, nothing stored server-side.
+
+- [x] `lib/snapshot/calculate.ts` (tested): every amount normalized to
+      monthly (bi-weekly ×26/12); the template's Total Net Income → Net
+      Income after savings → Total Expenses → **Balance Amount** chain;
+      debt payments counted in expenses (entered, else estimated: 3% card
+      minimum, interest-only LOC, amortized car/other, semi-annual
+      compounding for mortgages), interest/month, payoff time, high-interest
+      flag; RRSP/TFSA/FHSA room warnings for the rest of the calendar year;
+      net worth; emergency-fund months on essential spending; per-person
+      life-insurance gap (debts + N years' net income + education − cover −
+      cash/TFSA/non-reg); goal monthly amount; age from DOB; take-home pay,
+      marginal rate and RRSP/FHSA saving via `lib/tax/calculate.ts`;
+      ordered talking points. Zero balance shows $0, never -$0 (P40).
+- [x] `lib/snapshot/form.ts` (tested): text-as-typed form state, Zod-read
+      session draft (bad fields repaired, foreign JSON → defaults).
+      **Names and DOB never go in the URL** — unlike the calculators, the
+      whole form lives only in the tab's sessionStorage as JSON (new
+      `snapshot` key in `lib/tools/session-draft.ts`, so `/login` wipes it
+      too). Email from the template is deliberately not captured: nothing
+      browser-only would use it.
+- [x] `/tools/client-snapshot`: guarded page, phone notice, admin
+      redirected; spouse and children optional; "Use this estimate" fills
+      net pay from gross; goals link to the Investment Calculator with
+      `mo`/`goal`/`yrs` pre-filled (amounts only); Print / save as PDF puts
+      the results first; Reset asks before clearing. Rail Tools entry.
+- [ ] P44 (needs sign-off): save a snapshot against a contact —
+      `client_snapshots` with `org_id` + `agent_id`, agent-only RLS, no
+      upline RPC (rules 1, 2, 8), pgTAP, migration review before push.
+- Not modelled (on-page disclaimer): spousal/pension credits and the rest
+  of the Tax Calculator's exclusions; variable-rate debt; investment growth
+  inside goals (that's the Investment Calculator's job); a full insurance
+  needs analysis.
+
+---
+
+## P43b — Client Snapshot: save to file, reopen, versions, recommendation notes
+
+From staging testing of P43: agents need to keep a snapshot in the
+client's folder and update it at the next meeting, and to record their own
+advice next to the generated recommendations. Still browser-only: the file
+goes from the browser to the agent's device and back, never the server.
+No database change, no new dependency.
+
+- [x] `lib/snapshot/file.ts` (tested): JSON file
+      `{ kind: "kautis.client-snapshot", schema: 1, version, savedAt,
+      client, form, summary }`; filename `<Client-Name>_<YYYY-MM-DD>_v<N>.json`
+      (accents stripped, unsafe characters → `-`, 60-char cap, `Client`
+      fallback, the agent's own local date via `browserTimeZone()`). The
+      version goes up only when the form changed since the last
+      download/open (FNV-1a hash); saving twice gives the same vN. Upload
+      rejects non-JSON, the wrong `kind`, a newer `schema`, >1 MB, a damaged
+      form; bad fields are repaired by the same Zod schema as the draft.
+- [x] Session draft is now `{ form, meta }` (`parseDraft`/`serializeDraft`)
+      so the version and "unsaved changes" survive leaving the page; P43
+      drafts (form only) still restore.
+- [x] Toolbar: **Download snapshot** · **Open snapshot** · Print · Reset,
+      with a status chip ("Not saved to a file yet" / "Snapshot v3 · saved
+      …" / "Unsaved changes since v3"). Reset and Open ask first when there
+      are unsaved changes: Download snapshot first / Discard changes /
+      Cancel. Closing or reloading the tab with unsaved changes gets the
+      browser's leave-site prompt. The PDF prints "Snapshot vN · date".
+- [x] "Talking points" → **Recommendations**, always shown. A note per
+      automatic recommendation (500 chars), the agent's own
+      recommendations, and Advisor notes (2,000 chars) — all saved in the
+      file and the draft, and printed (notes as annotations, empty ones
+      skipped). `suggestions()` returns `{ id, text }` with stable ids
+      (`debt:<rowId>`, `emergency`, `insurance:client`, …) so a note stays
+      attached while numbers change; a note whose recommendation no longer
+      applies moves to "Earlier notes" instead of disappearing.
+- Sign-out still wipes the tab's draft (all tools); the page says to
+  download first.
+
+---
+
+## P43c — Client Snapshot: editable recommendations, auto net income, workplace deductions, 5% protection
+
+From staging testing of P43b. Still browser-only; no database change, no
+new dependency. Older snapshot files and drafts load with safe defaults.
+
+- [x] **Recommendations editable and removable**
+      (`recommendationEdits: Record<id, { text?, base?, hidden? }>`):
+      - the pencil rewords an item; it gets an "Edited" tag and "Restore suggested";
+      - when the generated wording changes with the numbers (compared with
+        `base`), the page says so;
+      - the trash removes an item; "N removed · Show" lists them with Restore;
+      - removed items aren't printed.
+- [x] **Net income fills itself in** (`netMode`):
+      - **auto** shows the calculated monthly deposit from gross and
+        recalculates as inputs change;
+      - typing switches to **manual** (e.g. the actual bi-weekly deposit), and
+        "Recalculate from gross" switches back;
+      - P43b files with a typed net load as manual, so a typed figure is never
+        overwritten.
+- [x] **Workplace deductions per pay cheque** (`payroll[]`, pay frequency):
+      group RRSP, pension, dues and other pre-tax items; benefit premiums,
+      ESPP and other after-tax items; employer match where it applies
+      (`PAYROLL_INFO` in `lib/snapshot/types.ts`).
+      - **Deposit** = `calculateTax(gross, pre-tax as deduction).afterTaxIncome`
+        − pre-tax − after-tax. CPP/EI stay on gross.
+      - Pre-tax savings show as "already lowers the tax on each cheque by about
+        $X, so no refund is expected for them".
+      - Personal RRSP/FHSA from the bank show their expected refund separately.
+      - Payroll savings and employer match are **"Saved through work"**: never
+        subtracted from the deposit again, but counted in the savings rate.
+      - Group RRSP plus the employer match count against RRSP room.
+      - Savings fields are relabelled "From bank / month".
+- [x] **Reconciliation:** a typed deposit more than $25 and 3% away from the
+      calculation gets a prompt explaining likely workplace deductions (or
+      bonus/overtime/province when higher).
+- [x] **5% protection set-aside** (`PROTECTION_PCT`), from household net income:
+      - recommendation `protection` with $/month and $/year, crediting the new
+        default "Life / health insurance premiums" expense line;
+      - shown alongside the Balance as "After 5% protection set-aside"; the
+        Balance Amount itself is unchanged.
+- [x] **Recommendation `employer-match:<person>`:** a group RRSP with no
+      employer match entered.
+- [x] Shared inputs moved to `client-snapshot/fields.tsx`; the payroll block is
+      in `payroll-deductions.tsx`.
+
+---
+
 ## Working with Claude Code on this repo (token discipline)
 > Session-by-session prompts live in `docs/07-getting-started.md`. If the two
 > ever disagree, that file wins for *how to run a session*; this one wins for
