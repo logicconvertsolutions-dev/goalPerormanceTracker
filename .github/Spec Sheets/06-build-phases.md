@@ -1062,7 +1062,8 @@ database change, no new dependency, nothing stored server-side.
       net pay from gross; goals link to the Investment Calculator with
       `mo`/`goal`/`yrs` pre-filled (amounts only); Print / save as PDF puts
       the results first; Reset asks before clearing. Rail Tools entry.
-- [ ] P44 (needs sign-off): save a snapshot against a contact —
+- [ ] P45 (needs sign-off; was "P44" before that number shipped as admin
+      deactivate): save a snapshot against a contact —
       `client_snapshots` with `org_id` + `agent_id`, agent-only RLS, no
       upline RPC (rules 1, 2, 8), pgTAP, migration review before push.
 - Not modelled (on-page disclaimer): spousal/pension credits and the rest
@@ -1155,6 +1156,31 @@ new dependency. Older snapshot files and drafts load with safe defaults.
       employer match entered.
 - [x] Shared inputs moved to `client-snapshot/fields.tsx`; the payroll block is
       in `payroll-deductions.tsx`.
+
+---
+
+## P44 — Admins can deactivate agents
+
+Inactive members kept receiving the scheduled reminder/summary emails: the
+notification drain already skips `status <> 'active'`, but an admin had no
+way to set it. `/admin/agents` offered only Reactivate and Hard-delete, and
+`deactivate_agent()` can't serve an admin (it requires the target in the
+caller's downline and org; an admin has neither). Migration
+`20261211100000_p44_admin_deactivate_agent.sql`.
+
+- [x] `public.admin_deactivate_agent(p_actor_id, p_agent_id)`: mirrors
+      `admin_reactivate_agent`. SECURITY DEFINER, `search_path = ''`,
+      audited as `agent.deactivated`, refuses self-deactivation. Revoked
+      from `public, anon, authenticated` by name (rule 4), service-role only.
+- [x] `deactivateAgentAction` (admin + MFA, Zod) and a Deactivate button
+      with confirmation on `/admin/agents`, for active agents only.
+- [x] pgTAP `018_p44_admin_deactivate_agent.sql`: privileges, status flip,
+      audit row, self-deactivation blocked.
+- [ ] After the migration is live: `npm run types`, drop the two `as never`
+      casts in `src/app/(app)/admin/agents/actions.ts`.
+- [ ] Staging database: the Kautis Staging project isn't applying migrations
+      from the `staging` branch (empty migration history), so P44 hasn't run
+      there.
 
 ---
 
