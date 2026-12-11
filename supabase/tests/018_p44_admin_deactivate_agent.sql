@@ -1,4 +1,4 @@
--- pgTAP suite for P43 (20261211100000_p43_admin_deactivate_agent.sql):
+-- pgTAP suite for P44 (20261211100000_p44_admin_deactivate_agent.sql):
 -- public.admin_deactivate_agent().
 --
 -- What must hold:

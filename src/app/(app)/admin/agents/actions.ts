@@ -84,7 +84,7 @@ export async function deactivateAgentAction(agentId: string) {
   }
 
   const admin = createAdminClient();
-  // admin_deactivate_agent (P43) isn't in the generated types until
+  // admin_deactivate_agent (P44) isn't in the generated types until
   // `npm run types` runs against a database that has the migration -- drop
   // these casts then.
   const { error } = await admin.rpc('admin_deactivate_agent' as never, {

@@ -1,4 +1,4 @@
--- P43: let an admin deactivate an agent from /admin/agents.
+-- P44: let an admin deactivate an agent from /admin/agents.
 --
 -- Admins could only *re*activate (admin_reactivate_agent) or hard-delete.
 -- The existing deactivate_agent() can't serve them: it requires the target
