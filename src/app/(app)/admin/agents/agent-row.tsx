@@ -18,6 +18,7 @@ import {
 import {
   moveAgentAction,
   reactivateAgentAction,
+  deactivateAgentAction,
   hardDeleteAgentAction,
   setAgentRoleAction,
 } from './actions';
@@ -133,6 +134,45 @@ export function AgentRow({
         >
           Reactivate
         </Button>
+      )}
+
+      {status === 'active' && (
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="ghost" size="sm" disabled={pending}>
+              Deactivate
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Deactivate {fullName}?</DialogTitle>
+              <DialogDescription>
+                They can no longer sign in and stop receiving reminder and summary emails. Their
+                activity history is kept, and you can reactivate them here at any time.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="ghost">Cancel</Button>
+              </DialogClose>
+              <DialogClose asChild>
+                <Button
+                  variant="destructive"
+                  disabled={pending}
+                  onClick={() =>
+                    startTransition(async () => {
+                      const result = await deactivateAgentAction(agentId);
+                      if (result.ok) toast.success(`${fullName} deactivated`);
+                      else toast.error(result.error ?? 'Could not deactivate — try again');
+                    })
+                  }
+                >
+                  Deactivate
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
 
       <Dialog onOpenChange={() => setConfirmText('')}>

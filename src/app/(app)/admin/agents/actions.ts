@@ -73,6 +73,30 @@ export async function reactivateAgentAction(agentId: string) {
   return { ok: true };
 }
 
+export async function deactivateAgentAction(agentId: string) {
+  const actor = await requireAdminActor();
+  if ('error' in actor) return { ok: false, error: actor.error };
+
+  const parsed = agentIdSchema.safeParse({ agentId });
+  if (!parsed.success) return { ok: false, error: 'Invalid agent.' };
+  if (parsed.data.agentId === actor.id) {
+    return { ok: false, error: 'You cannot deactivate yourself.' };
+  }
+
+  const admin = createAdminClient();
+  // admin_deactivate_agent (P43) isn't in the generated types until
+  // `npm run types` runs against a database that has the migration -- drop
+  // these casts then.
+  const { error } = await admin.rpc('admin_deactivate_agent' as never, {
+    p_actor_id: actor.id,
+    p_agent_id: parsed.data.agentId,
+  } as never);
+
+  revalidatePath('/admin/agents');
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 const setRoleSchema = z.object({
   agentId: z.string().uuid(),
   role: z.enum(['associate', 'leader', 'admin']),
